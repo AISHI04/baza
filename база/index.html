@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VIP Магазин - Читаемые Цены</title>
+    <style>
+        /* ДИЗАЙН ПРИЛОЖЕНИЯ */
+        body { font-family: 'Segoe UI', Roboto, sans-serif; max-width: 950px; margin: auto; padding: 20px; background: #0f172a; color: #f8fafc; }
+        .card { background: #1e293b; padding: 25px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); margin-bottom: 25px; border: 1px solid #334155; }
+        h2 { margin-top: 0; font-size: 24px; display: flex; align-items: center; gap: 12px; color: #38bdf8; }
+
+        .input-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 15px; }
+        input, select { 
+            height: 55px; padding: 0 15px; border-radius: 12px; border: 2px solid #334155; 
+            box-sizing: border-box; font-size: 16px; background: #0f172a; color: white; transition: all 0.3s; flex: 1;
+        }
+        input:focus, select:focus { outline: none; border-color: #38bdf8; box-shadow: 0 0 15px rgba(56, 189, 248, 0.3); }
+
+        /* КНОПКИ С ГРАДИЕНТАМИ */
+        .add-btn { 
+            background: linear-gradient(45deg, #00dbde 0%, #fc00ff 100%);
+            color: white; border: none; cursor: pointer; font-weight: 900; height: 55px;
+            padding: 0 30px; border-radius: 12px; font-size: 16px; transition: all 0.4s;
+            text-transform: uppercase; box-shadow: 0 0 20px rgba(252, 0, 255, 0.5);
+        }
+        .add-btn:hover { transform: translateY(-3px); filter: brightness(1.2); }
+
+        .sell-btn { 
+            background: linear-gradient(to right, #f83600 0%, #f9d423 100%);
+            color: white; height: 45px; padding: 0 25px; border: none; font-weight: 900; 
+            cursor: pointer; border-radius: 12px; text-transform: uppercase; font-size: 14px;
+            box-shadow: 0 5px 15px rgba(248, 54, 0, 0.4); transition: all 0.3s;
+        }
+        .sell-btn:hover { transform: scale(1.1) rotate(-2deg); }
+
+        .delete-btn { 
+            background: #ff0055; color: white; width: 45px; height: 45px; border: none; border-radius: 12px; 
+            cursor: pointer; font-size: 20px; transition: all 0.3s;
+        }
+
+        /* ТАБЛИЦЫ */
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th { text-align: left; padding: 15px; color: #94a3b8; font-size: 12px; border-bottom: 2px solid #334155; }
+        td { padding: 15px; border-bottom: 1px solid #1e293b; }
+        
+        .cat-header { background: linear-gradient(90deg, #1e293b 0%, #334155 100%); padding: 15px 20px; border-radius: 12px; margin-top: 35px; 
+                      font-weight: bold; color: #38bdf8; border-left: 6px solid #38bdf8; font-size: 18px; }
+        .badge { background: #0f172a; padding: 6px 12px; border-radius: 8px; font-weight: 900; color: #38bdf8; border: 1px solid #38bdf8; }
+
+        #searchInput { width: 100%; height: 60px; border: 2px solid #334155; background-color: #1e293b; margin-bottom: 25px; padding-left: 55px; }
+        .highlight { background: rgba(56, 189, 248, 0.15) !important; border: 1px solid #38bdf8 !important; }
+
+        .report-btns { display: flex; gap: 15px; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>📦 Добавить товар</h2>
+    <div class="input-row">
+        <input type="text" id="name" placeholder="Название товара">
+        <select id="category">
+            <option value="Мышка">🖱️ Мышка</option>
+            <option value="Клавиатура">⌨️ Клавиатура</option>
+            <option value="Картридж">🖨️ Картридж</option>
+            <option value="Монитор">🖥️ Монитор</option>
+            <option value="Провода">🔌 Провода</option>
+            <option value="Другие">📦 Другие</option>
+        </select>
+    </div>
+    <div class="input-row">
+        <!-- Тип text для поддержки пробелов при вводе -->
+        <input type="text" id="price" placeholder="Цена (сум)" oninput="formatPriceInput(this)">
+        <input type="number" id="stock" placeholder="Кол-во">
+        <button class="add-btn" onclick="addItem()">🚀 ДОБАВИТЬ</button>
+    </div>
+</div>
+
+<div class="card">
+    <h2>🏪 Наличие на складе</h2>
+    <input type="text" id="searchInput" oninput="renderAll()" placeholder="Поиск товара...">
+    <div id="inventoryContainer"></div>
+</div>
+
+<div class="card">
+    <h2>💰 Журнал продаж</h2>
+    <div class="report-btns">
+        <button class="add-btn" style="background:linear-gradient(135deg, #00f260 0%, #0575e6 100%); flex: 2;" onclick="downloadExcel()">📊 СКАЧАТЬ ОТЧЕТ EXCEL</button>
+        <button class="add-btn" style="background:#334155; flex: 1;" onclick="clearSales()">🗑️ СБРОС</button>
+    </div>
+    <table>
+        <thead>
+            <tr><th>Товар</th><th>Время</th><th>Сумма</th></tr>
+        </thead>
+        <tbody id="salesLog"></tbody>
+    </table>
+</div>
+
+<script>
+    let products = JSON.parse(localStorage.getItem('techInventory')) || [];
+    let sales = JSON.parse(localStorage.getItem('techSales')) || [];
+
+    renderAll();
+
+    // Функция для красивого отображения числа (1000 -> 1 000)
+    function formatNumber(num) {
+        return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    }
+
+    // Форматирование цены прямо при вводе в поле
+    function formatPriceInput(input) {
+        let value = input.value.replace(/\s+/g, '').replace(/\D/g, '');
+        input.value = formatNumber(value);
+    }
+
+    function addItem() {
+        const name = document.getElementById('name').value.trim();
+        const category = document.getElementById('category').value;
+        // Очищаем пробелы перед сохранением в базу
+        const price = document.getElementById('price').value.replace(/\s+/g, '');
+        const stock = parseInt(document.getElementById('stock').value);
+
+        if (name && price && !isNaN(stock)) {
+            const existing = products.find(p => p.name.toLowerCase() === name.toLowerCase());
+            if (existing) {
+                existing.stock += stock;
+                existing.price = price;
+            } else {
+                products.push({ id: Date.now(), name, category, price, stock });
+            }
+            save();
+            document.getElementById('name').value = '';
+            document.getElementById('price').value = '';
+            document.getElementById('stock').value = '';
+        }
+    }
+
+    function sellItem(id) {
+        const product = products.find(p => p.id === id);
+        if (product && product.stock > 0) {
+            product.stock--;
+            sales.unshift({ 
+                name: product.name, 
+                category: product.category, 
+                price: product.price, 
+                date: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) 
+            });
+            save();
+        }
+    }
+
+    function deleteItem(id) {
+        if(confirm("Удалить?")) {
+            products = products.filter(p => p.id !== id);
+            save();
+        }
+    }
+
+    function save() {
+        localStorage.setItem('techInventory', JSON.stringify(products));
+        localStorage.setItem('techSales', JSON.stringify(sales));
+        renderAll();
+    }
+
+    function renderAll() {
+        const container = document.getElementById('inventoryContainer');
+        const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+        container.innerHTML = '';
+        const categories = [...new Set(products.map(p => p.category))];
+
+        categories.forEach(cat => {
+            const header = document.createElement('div');
+            header.className = 'cat-header';
+            header.innerHTML = cat;
+            container.appendChild(header);
+            
+            let tableHTML = `<table><thead><tr><th>Название</th><th>Цена</th><th>Остаток</th><th>Действие</th></tr></thead><tbody>`;
+            const catProducts = products.filter(p => p.category === cat);
+            catProducts.forEach(item => {
+                const isOutOfStock = item.stock <= 0;
+                const isFound = searchTerm !== "" && item.name.toLowerCase().includes(searchTerm);
+                tableHTML += `
+                    <tr class="${isFound ? 'highlight' : ''}" style="${isOutOfStock ? 'opacity: 0.4' : ''}">
+                        <td><b style="color:${isFound ? '#38bdf8':'white'}">${item.name}</b></td>
+                        <td>${formatNumber(item.price)} сум</td>
+                        <td><span class="badge">${item.stock} шт</span></td>
+                        <td style="display:flex; gap:10px;">
+                            <button class="sell-btn" onclick="sellItem(${item.id})" ${isOutOfStock ? 'disabled' : ''}>💰 ПРОДАТЬ</button>
+                            <button class="delete-btn" onclick="deleteItem(${item.id})">🗑️</button>
+                        </td>
+                    </tr>`;
+            });
+            const div = document.createElement('div');
+            div.innerHTML = tableHTML + `</tbody></table>`;
+            container.appendChild(div);
+        });
+
+        const log = document.getElementById('salesLog');
+        log.innerHTML = '';
+        sales.forEach(s => {
+            log.innerHTML += `<tr><td><small style="color:#38bdf8">${s.category}</small><br><b>${s.name}</b></td><td>${s.date}</td><td>${formatNumber(s.price)} сум</td></tr>`;
+        });
+    }
+
+    function downloadExcel() {
+        if (sales.length === 0) return alert("Журнал пуст!");
+        const total = sales.reduce((sum, s) => sum + parseFloat(s.price), 0);
+        const colors = { 'Мышка': '#a5d6a7', 'Клавиатура': '#90caf9', 'Картридж': '#ffcc80', 'Монитор': '#ce93d8', 'Провода': '#bcaaa4', 'Другие': '#b0bec5' };
+
+        let html = `
+            <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
+            <head>
+                <meta charset="utf-8">
+                <style>
+                    .colA { width: 150pt; } .colB { width: 300pt; } .colC { width: 100pt; } .colD { width: 250pt; }
+                    td, th { font-family: "Times New Roman"; font-size: 14pt; border: 1px solid #000; font-weight: bold; text-align: center; padding: 5px; }
+                </style>
+            </head>
+            <body>
+                <table>
+                    <colgroup><col class="colA"><col class="colB"><col class="colC"><col class="colD"></colgroup>
+                    <tr style="background-color: #0d47a1; color: white;"><th>Категория</th><th>Товар</th><th>Время</th><th>Выручка (сум)</th></tr>`;
+
+        sales.forEach(s => {
+            html += `<tr style="background-color: ${colors[s.category] || '#fff'};">
+                <td>${s.category}</td><td>${s.name}</td><td>${s.date}</td><td>${formatNumber(s.price)}</td>
+            </tr>`;
+        });
+
+        html += `<tr style="background-color: #000; color: white;"><td colspan="3" style="text-align: right;">ИТОГО:</td><td>${formatNumber(total)} сум</td></tr>
+                </table></body></html>`;
+
+        const blob = new Blob([html], { type: 'application/vnd.ms-excel' });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `Отчет_${new Date().toLocaleDateString()}.xls`;
+        link.click();
+    }
+
+    function clearSales() {
+        if (confirm("Очистить журнал?")) { sales = []; save(); }
+    }
+</script>
+</body>
+</html>
